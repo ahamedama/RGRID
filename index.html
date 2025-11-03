@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solar System Simulation</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --container-bg: #ffffff;
+            --text-color: #333333;
+            --card-bg: #f8f9fa;
+            --shadow-color: rgba(0,0,0,0.1);
+            --highlight-color: #4a90e2;
+            --transition-time: 0.5s;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: var(--bg-color);
+            transition: all var(--transition-time) ease;
+            min-height: 100vh;
+        }
+
+        body.pale-mode {
+            --bg-color: #f0f4f8;
+            --container-bg: #fafbfc;
+            --text-color: #4a5568;
+            --card-bg: #fff;
+            --shadow-color: rgba(0,0,0,0.05);
+            --highlight-color: #718096;
+        }
+
+        .container {
+            background-color: var(--container-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px var(--shadow-color);
+            transition: all var(--transition-time) ease;
+        }
+
+        h1 {
+            color: var(--text-color);
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            font-weight: 600;
+            transition: color var(--transition-time) ease;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 600px;
+            width: 100%;
+            margin: 2rem 0;
+            border-radius: 12px;
+            overflow: hidden;
+            background-color: var(--card-bg);
+            padding: 20px;
+            box-shadow: inset 0 2px 4px var(--shadow-color);
+        }
+
+        .chart-controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 10;
+        }
+
+        .zoom-button {
+            padding: 8px 16px;
+            background-color: var(--highlight-color);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            opacity: 0.8;
+        }
+
+        .zoom-button:hover {
+            opacity: 1;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 24px;
+            margin-top: 2rem;
+        }
+
+        .metric-card {
+            background-color: var(--card-bg);
+            padding: 24px;
+            border-radius: 12px;
+            text-align: center;
+            transition: all var(--transition-time) ease;
+            box-shadow: 0 4px 12px var(--shadow-color);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px var(--shadow-color);
+        }
+
+        .metric-card h3 {
+            color: var(--text-color);
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 600;
+            margin: 1rem 0;
+            color: var(--highlight-color);
+            text-shadow: 0 2px 4px var(--shadow-color);
+        }
+
+        small {
+            color: var(--text-color);
+            opacity: 0.8;
+            font-size: 0.9rem;
+        }
+
+        .battery-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: 500;
+            transition: all var(--transition-time) ease;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+
+        .charging {
+            background-color: rgba(72, 187, 120, 0.15);
+            color: #2f855a;
+            border: 1px solid rgba(72, 187, 120, 0.3);
+        }
+
+        .draining {
+            background-color: rgba(237, 137, 54, 0.15);
+            color: #c05621;
+            border: 1px solid rgba(237, 137, 54, 0.3);
+        }
+
+        .status-indicator {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition-time) ease;
+            font-size: 3.5rem;
+            z-index: 1000;
+        }
+
+        .status-indicator i {
+            transition: all var(--transition-time) ease;
+            transform-origin: center;
+            position: absolute;
+        }
+
+        .bulb-indicator {
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8),
+                        0 0 40px rgba(255, 215, 0, 0.6),
+                        0 0 60px rgba(255, 215, 0, 0.4),
+                        0 0 80px rgba(255, 215, 0, 0.2);
+            opacity: 0;
+            animation: bulbGlow 2s infinite alternate;
+            filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.7));
+        }
+
+        .sun-indicator {
+            color: #ff6b00;
+            text-shadow: 0 0 20px rgba(255, 107, 0, 0.8),
+                        0 0 40px rgba(255, 107, 0, 0.6),
+                        0 0 60px rgba(255, 107, 0, 0.4),
+                        0 0 80px rgba(255, 107, 0, 0.2);
+            opacity: 0;
+            animation: sunGlow 10s infinite linear;
+            filter: drop-shadow(0 0 15px rgba(255, 107, 0, 0.7));
+        }
+
+        @keyframes bulbGlow {
+            0% {
+                filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.7));
+                text-shadow: 0 0 20px rgba(255, 215, 0, 0.8),
+                            0 0 40px rgba(255, 215, 0, 0.6);
+                transform: scale(1);
+            }
+            100% {
+                filter: drop-shadow(0 0 25px rgba(255, 215, 0, 0.9));
+                text-shadow: 0 0 30px rgba(255, 215, 0, 1),
+                            0 0 60px rgba(255, 215, 0, 0.8),
+                            0 0 90px rgba(255, 215, 0, 0.6),
+                            0 0 120px rgba(255, 215, 0, 0.4);
+                transform: scale(1.1);
+            }
+        }
+
+        @keyframes sunGlow {
+            0% {
+                filter: drop-shadow(0 0 15px rgba(255, 107, 0, 0.7));
+                text-shadow: 0 0 20px rgba(255, 107, 0, 0.8),
+                            0 0 40px rgba(255, 107, 0, 0.6);
+                transform: rotate(0deg) scale(1);
+            }
+            50% {
+                filter: drop-shadow(0 0 25px rgba(255, 107, 0, 0.9));
+                text-shadow: 0 0 30px rgba(255, 107, 0, 1),
+                            0 0 60px rgba(255, 107, 0, 0.8),
+                            0 0 90px rgba(255, 107, 0, 0.6),
+                            0 0 120px rgba(255, 107, 0, 0.4);
+                transform: rotate(180deg) scale(1.1);
+            }
+            100% {
+                filter: drop-shadow(0 0 15px rgba(255, 107, 0, 0.7));
+                text-shadow: 0 0 20px rgba(255, 107, 0, 0.8),
+                            0 0 40px rgba(255, 107, 0, 0.6);
+                transform: rotate(360deg) scale(1);
+            }
+        }
+
+        .indicator-active {
+            opacity: 1;
+        }
+
+        @keyframes glow {
+            from {
+                text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+            }
+            to {
+                text-shadow: 0 0 20px rgba(255, 215, 0, 0.8),
+                             0 0 30px rgba(255, 215, 0, 0.6);
+            }
+        }
+
+        @keyframes rotate {
+            from {
+                transform: rotate(0deg);
+            }
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toggle-label {
+            color: var(--text-color);
+            font-size: 0.9rem;
+        }
+
+        /* Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--highlight-color);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        /* Refresh Button */
+        .refresh-button {
+            padding: 8px 16px;
+            background-color: var(--highlight-color);
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .refresh-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px var(--shadow-color);
+        }
+
+        .refresh-button i {
+            transition: transform 0.5s ease;
+        }
+
+        .refresh-button:active i {
+            transform: rotate(180deg);
+        }
+
+        .metric-card {
+            background-color: var(--card-bg);
+            padding: 24px;
+            border-radius: 12px;
+            text-align: center;
+            transition: all var(--transition-time) ease;
+            box-shadow: 0 4px 12px var(--shadow-color);
+            border: 1px solid rgba(0,0,0,0.05);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body>
+    <div class="status-indicator">
+        <i class="fas fa-lightbulb bulb-indicator"></i>
+        <i class="fas fa-sun sun-indicator"></i>
+    </div>
+    <div class="battery-indicator">Battery Status</div>
+    <div class="container">
+        <h1>Solar System Simulation Dashboard</h1>
+        <div class="controls">
+            <div class="toggle-container">
+                <label class="switch">
+                    <input type="checkbox" id="autoFetchToggle" checked>
+                    <span class="slider round"></span>
+                </label>
+                <span class="toggle-label">Auto Refresh</span>
+            </div>
+            <button id="manualRefresh" class="refresh-button">
+                <i class="fas fa-sync-alt"></i> Refresh Data
+            </button>
+        </div>
+        <div class="chart-container">
+            <div class="chart-controls">
+                <button id="resetZoom" class="zoom-button">
+                    <i class="fas fa-search-minus"></i> Reset Zoom
+                </button>
+            </div>
+            <canvas id="simulationChart"></canvas>
+        </div>
+        <div class="metrics">
+            <div class="metric-card">
+                <h3>Current Sunlight</h3>
+                <div id="sunlight" class="metric-value">0</div>
+                <small>lux</small>
+            </div>
+            <div class="metric-card">
+                <h3>Battery Voltage</h3>
+                <div id="voltage" class="metric-value">0</div>
+                <small>volts</small>
+            </div>
+            <div class="metric-card">
+                <h3>Relay State</h3>
+                <div id="relay" class="metric-value">OFF</div>
+                <small>current status</small>
+            </div>
+        </div>
+    </div>
+    <script src="web-sim.js"></script>
+</body>
+</html>
